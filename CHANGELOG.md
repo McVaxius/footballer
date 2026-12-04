@@ -1,3 +1,7 @@
+## 2026-12-04 - DTR commands (2.0.0.25)
+
+- **Added DTR commands.** Use `/footballer dtron` or `/footballer dtroff` to show or hide this plugin's server info bar entry.
+
 2026-11-28 - 2.0.0.23 - Backdrop resource cleanup
 
 - **Fixed backdrop cleanup.** Footballer releases its backdrop while interface fonts load or fail to load.
