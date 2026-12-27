@@ -293,31 +293,25 @@ public sealed partial class MainWindow : PositionedWindow, IDisposable
     private void DrawNormalToolbar(Configuration cfg, int scalePercent)
     {
         using var font = UiText.Font(UiFontRole.Action);
-        var metrics = FootballerPresentation.Controls(FootballerPresentation.ToolbarHeight, 26);
+        var metrics = FootballerPresentation.Controls(FootballerPresentation.ToolbarHeight, 18);
         using var controls = MaterialControls.Push(metrics with
         {
             Padding = new Vector2(ImGui.GetStyle().FramePadding.X, metrics.Padding.Y),
-            ItemSpacing = new Vector2(10, 10) * MaterialTheme.Metrics.Scale,
+            ItemSpacing = new Vector2(8, 8) * MaterialTheme.Metrics.Scale,
         });
         var active = plugin.PartyFeetRefreshService.IsActive;
         var enabled = cfg.PluginEnabled;
         if (UiGui.Toggle("Enabled", ref enabled, icon: MaterialIcon.Power)) plugin.SetPluginEnabled(enabled, printStatus: true);
-        ToolbarNext(active ? "Refreshing..." : "Refresh party", measuredPixels: UiGui.ActionWidth(active ? "Refreshing..." : "Refresh party", active ? "Refreshing..." : "Refresh party", MaterialIcon.Refresh));
-        if (UiGui.Action(active ? "Refreshing..." : "Refresh party", active ? "Refreshing..." : "Refresh party", MaterialIcon.Refresh, active))
+        var refresh = active ? "Refreshing..." : "Refresh party";
+        ToolbarNext(UiGui.ActionWidth(refresh, refresh, MaterialIcon.Refresh));
+        if (UiGui.Action(refresh, refresh, MaterialIcon.Refresh, active))
             RefreshPartyFromUi(forceLodestone: false, refreshFeetCaptures: true);
-        ToolbarNext("Foot showcase", toggle: true, measuredPixels: UiGui.ToggleWidth("Foot showcase", footprint: true));
+        ToolbarNext(UiGui.ToggleWidth("Foot showcase", footprint: true));
         var showcase = cfg.ShowFootShowcase;
         if (UiGui.Toggle("Foot showcase", ref showcase, footprint: true)) { cfg.ShowFootShowcase = showcase; cfg.Save(); }
-        ToolbarNext("Settings", measuredPixels: UiGui.ActionWidth("Settings", "Settings", MaterialIcon.Settings));
-        if (UiGui.Action("Settings", "Settings", MaterialIcon.Settings)) plugin.OpenConfigUi();
-        var krangle = cfg.KrangleNames ? "Un-Krangle" : "Krangle Names";
-        ToolbarNext(krangle, measuredPixels: UiGui.ActionWidth(krangle, krangle, MaterialIcon.Group));
-        if (UiGui.Action(krangle, krangle, MaterialIcon.Group)) plugin.SetKrangleNames(!cfg.KrangleNames, printStatus: true);
-        ToolbarNext("Refresh Lodestone", measuredPixels: UiGui.ActionWidth("Refresh Lodestone", "Refresh Lodestone", MaterialIcon.Link));
-        if (UiGui.Action("Refresh Lodestone", "Refresh Lodestone", MaterialIcon.Link, active)) RefreshPartyFromUi(forceLodestone: true);
-        ToolbarNext("Scaling 100%", measuredPixels: PreviewScalingGroupWidth(scalePercent));
+        ToolbarNext(PreviewScalingGroupWidth(scalePercent));
         DrawPreviewScalingSelector(scalePercent, active);
-        ToolbarNext("Without footwear", toggle: true, measuredPixels: UiGui.ToggleWidth("Without footwear", footwear: true));
+        ToolbarNext(UiGui.ToggleWidth("Without footwear", footwear: true));
         var withoutFootwear = cfg.WithoutFootwear;
         if (UiGui.Toggle("Without footwear", ref withoutFootwear, footwear: true))
         {
@@ -325,6 +319,13 @@ public sealed partial class MainWindow : PositionedWindow, IDisposable
             cfg.Save();
             plugin.HandleWithoutFootwearChanged();
         }
+        var krangle = cfg.KrangleNames ? "Un-Krangle" : "Krangle Names";
+        ToolbarNext(UiGui.ActionWidth(krangle, krangle, MaterialIcon.Group));
+        if (UiGui.Action(krangle, krangle, MaterialIcon.Group)) plugin.SetKrangleNames(!cfg.KrangleNames, printStatus: true);
+        ToolbarNext(UiGui.ActionWidth("Refresh Lodestone", "Refresh Lodestone", MaterialIcon.Link));
+        if (UiGui.Action("Refresh Lodestone", "Refresh Lodestone", MaterialIcon.Link, active)) RefreshPartyFromUi(forceLodestone: true);
+        ToolbarNext(UiGui.ActionWidth("Settings", "Settings", MaterialIcon.Settings));
+        if (UiGui.Action("Settings", "Settings", MaterialIcon.Settings)) plugin.OpenConfigUi();
     }
 
     private void DrawDebugToolbar(Configuration cfg, int scalePercent)
@@ -1333,10 +1334,8 @@ public sealed partial class MainWindow : PositionedWindow, IDisposable
         var previewWidth = MaterialText.Measure(UiText.F($"{currentScalePercent}%")).X;
         if (!plugin.SessionDebugUnlocked)
         {
-            var field = MathF.Ceiling(Math.Max((FootballerPresentation.Compact ? 106 : 115) * s,
-                previewWidth * (FootballerPresentation.Compact ? 1.18f : 1.26f) + 44 * s));
-            return field + MathF.Ceiling(UiGui.ScaledTextSize(UiText.T("Scaling"), FootballerPresentation.Compact ? .9f : .94f).X)
-                + (FootballerPresentation.Compact ? 77 : 75) * s;
+            var field = MathF.Ceiling(Math.Max(64 * s, previewWidth + 30 * s));
+            return field + MathF.Ceiling(UiGui.ScaledTextSize(UiText.T("Scaling"), .9f).X) + 42 * s;
         }
         var debugField = MathF.Ceiling(Math.Max(100 * s, previewWidth + ImGui.GetFrameHeight() + 2 * ImGui.GetStyle().FramePadding.X));
         return debugField + 10 * s + MaterialText.Measure(UiText.T("Scaling")).X + MaterialText.Measure("(?)").X;
@@ -1347,10 +1346,9 @@ public sealed partial class MainWindow : PositionedWindow, IDisposable
         var measuredToolbar = !plugin.SessionDebugUnlocked;
         var s = MaterialTheme.Metrics.Scale;
         var c = MaterialTheme.Current.Colors;
-        var compact = FootballerPresentation.Compact;
         var start = ImGui.GetCursorScreenPos();
         var groupWidth = PreviewScalingGroupWidth(currentScalePercent);
-        var fieldHeight = (compact ? 46 : 54) * s;
+        var fieldHeight = Math.Max(ImGui.GetTextLineHeight(), (FootballerPresentation.ToolbarHeight - 4) * s);
         if (measuredToolbar)
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(ImGui.GetStyle().FramePadding.X,
                 Math.Max(0, (fieldHeight - ImGui.GetTextLineHeight()) * .5f)));
@@ -1361,23 +1359,21 @@ public sealed partial class MainWindow : PositionedWindow, IDisposable
         if (measuredToolbar)
         {
             var dl = ImGui.GetWindowDrawList();
-            dl.AddLine(start + new Vector2(0, (compact ? 4 : 7) * s),
-                start + new Vector2(0, (FootballerPresentation.ToolbarHeight - (compact ? 4 : 7)) * s), MaterialCanvas.Color(c.OutlineVariant));
+            FootballerPresentation.Surface(start, start + new Vector2(groupWidth, FootballerPresentation.ToolbarHeight * s), true);
             var label = UiText.T("Scaling");
-            var labelScale = compact ? .9f : .94f;
+            const float labelScale = .9f;
             var labelSize = UiGui.ScaledTextSize(label, labelScale);
             var labelHeight = MaterialText.RequiresShaping(label) ? labelSize.Y : ImGui.GetTextLineHeight() * labelScale;
             MaterialText.AddText(dl,ImGui.GetFont(), ImGui.GetFontSize() * labelScale,
-                start + new Vector2((compact ? 22 : 16) * s, (FootballerPresentation.ToolbarHeight * s - labelHeight) * .5f),
+                start + new Vector2(8 * s, (FootballerPresentation.ToolbarHeight * s - labelHeight) * .5f),
                 MaterialCanvas.Color(MaterialColor.Alpha(c.OnSurface, ImGui.GetStyle().Alpha)), label);
-            ImGui.SetCursorScreenPos(start + new Vector2((compact ? 35 : 32) * s + MathF.Ceiling(labelSize.X),
+            ImGui.SetCursorScreenPos(start + new Vector2(15 * s + MathF.Ceiling(labelSize.X),
                 (FootballerPresentation.ToolbarHeight * s - fieldHeight) * .5f));
         }
         var preview = UiText.F($"{currentScalePercent}%");
-        var previewScale = compact ? 1.18f : 1.26f;
-        var minimum = MathF.Ceiling(MaterialText.Measure(preview).X * (measuredToolbar ? previewScale : 1)
-            + (measuredToolbar ? 44 * s : ImGui.GetFrameHeight() + 2 * ImGui.GetStyle().FramePadding.X));
-        var fieldWidth = MaterialLayout.FitNextItemWidth((measuredToolbar ? compact ? 106 : 115 : 100) * s, minimum);
+        var minimum = MathF.Ceiling(MaterialText.Measure(preview).X
+            + (measuredToolbar ? 30 * s : ImGui.GetFrameHeight() + 2 * ImGui.GetStyle().FramePadding.X));
+        var fieldWidth = MaterialLayout.FitNextItemWidth((measuredToolbar ? 64 : 100) * s, minimum);
         ImGui.SetNextItemWidth(fieldWidth);
         var fieldStart = ImGui.GetCursorScreenPos();
         var fieldDrawList = ImGui.GetWindowDrawList();
@@ -1404,10 +1400,10 @@ public sealed partial class MainWindow : PositionedWindow, IDisposable
             fieldDrawList.PushClipRect(fieldStart, fieldStart + new Vector2(fieldWidth, fieldHeight), true);
             try
             {
-            MaterialText.AddText(fieldDrawList,fieldFont, fieldFontSize * previewScale,
-                fieldStart + new Vector2(14 * s, (fieldHeight - fieldLineHeight * previewScale) * .5f), MaterialCanvas.Color(foreground), preview);
+            MaterialText.AddText(fieldDrawList,fieldFont, fieldFontSize,
+                fieldStart + new Vector2(6 * s, (fieldHeight - fieldLineHeight) * .5f), MaterialCanvas.Color(foreground), preview);
             MaterialIcons.Draw(MaterialIcon.ChevronDown, fieldDrawList,
-                fieldStart + new Vector2(fieldWidth - 30 * s, (fieldHeight - 18 * s) * .5f), 18 * s, foreground);
+                fieldStart + new Vector2(fieldWidth - 20 * s, (fieldHeight - 14 * s) * .5f), 14 * s, foreground);
             }
             finally { fieldDrawList.PopClipRect(); }
         }
@@ -1434,10 +1430,10 @@ public sealed partial class MainWindow : PositionedWindow, IDisposable
 
         if (measuredToolbar)
         {
-            ImGui.SetCursorScreenPos(fieldStart + new Vector2(fieldWidth + (compact ? 14 : 15) * s, 0));
+            ImGui.SetCursorScreenPos(fieldStart + new Vector2(fieldWidth + 5 * s, 0));
             var infoStart = ImGui.GetCursorScreenPos();
-            MaterialIcons.Draw(MaterialIcon.Info, infoStart + new Vector2(0, (fieldHeight - 28 * s) * .5f), 28 * s, c.OnSurfaceVariant);
-            ImGui.Dummy(new Vector2(28 * s, fieldHeight));
+            MaterialIcons.Draw(MaterialIcon.Info, infoStart + new Vector2(0, (fieldHeight - 16 * s) * .5f), 16 * s, c.OnSurfaceVariant);
+            ImGui.Dummy(new Vector2(16 * s, fieldHeight));
             ShowHoverTooltip("Pick Same as character preview window!");
             ImGui.SetCursorScreenPos(start);
             ImGui.Dummy(new Vector2(groupWidth, FootballerPresentation.ToolbarHeight * s));

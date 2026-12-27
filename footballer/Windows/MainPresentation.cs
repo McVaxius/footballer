@@ -13,9 +13,11 @@ public sealed partial class MainWindow
         var s = MaterialTheme.Metrics.Scale;
         var start = ImGui.GetCursorScreenPos();
         DrawPresentationHeader();
-        ImGui.SetCursorScreenPos(new Vector2(start.X, ImGui.GetItemRectMax().Y + (FootballerPresentation.Compact ? 14 : 18) * s));
+        ImGui.SetCursorScreenPos(new Vector2(start.X, ImGui.GetItemRectMax().Y + 10 * s));
+        ImGui.BeginGroup();
         DrawNormalToolbar(cfg, scalePercent);
-        ImGui.SetCursorScreenPos(new Vector2(start.X, ImGui.GetItemRectMax().Y + (FootballerPresentation.Compact ? 4 : 20) * s));
+        ImGui.EndGroup();
+        ImGui.SetCursorScreenPos(new Vector2(start.X, ImGui.GetItemRectMax().Y + 10 * s));
         DrawPresentationStatus(cfg, cards);
         var statusBottom = ImGui.GetItemRectMax().Y;
 
@@ -27,33 +29,28 @@ public sealed partial class MainWindow
             return;
         }
 
-        var minimumCardWidth = FootballerPresentation.CardWidth * s;
-        var callerScale = ImGuiP.GetCurrentWindow().FontWindowScale;
-        using (UiText.Font(UiFontRole.PluginName))
+        var lcars = MaterialTheme.Current.IsLcars;
+        ImGui.SetCursorScreenPos(new Vector2(start.X, statusBottom + FootballerPresentation.RegionGap * s));
+        var footer = lcars ? ImGui.GetFrameHeightWithSpacing() : 0;
+        var listHeight = Math.Max((FootballerPresentation.Compact ? 96 : 118) * s, ImGui.GetContentRegionAvail().Y - footer);
+        using (var rows = new MaterialStyleScope())
         {
-            ImGui.SetWindowFontScale(callerScale * FootballerPresentation.CardNameScale);
-            try
+            rows.Style(ImGuiStyleVar.CellPadding, new Vector2(0, 4 * s));
+            if (ImGui.BeginTable("FootballerFootShowcaseTable", 1, ImGuiTableFlags.ScrollY | ImGuiTableFlags.NoPadOuterX, new Vector2(0, listHeight)))
             {
-                minimumCardWidth = Math.Max(minimumCardWidth, cards.Max(card => MaterialText.Measure(GetUiDisplayName(card.Member)).X)
-                    + (FootballerPresentation.Compact ? 104 : 110) * s);
+                try
+                {
+                    foreach (var card in cards)
+                    {
+                        ImGui.TableNextRow();
+                        ImGui.TableSetColumnIndex(0);
+                        DrawPresentationCard(card);
+                    }
+                }
+                finally { ImGui.EndTable(); }
             }
-            finally { ImGui.SetWindowFontScale(callerScale); }
         }
-        var columns = Math.Clamp((int)((ImGui.GetContentRegionAvail().X + FootballerPresentation.CardGap * s) / (minimumCardWidth + FootballerPresentation.CardGap * s)), 1, 4);
-        columns = Math.Min(columns, cards.Count);
-        ImGui.SetCursorScreenPos(new Vector2(start.X, statusBottom + (FootballerPresentation.RegionGap - 7) * s));
-        ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, new Vector2(FootballerPresentation.CardGap * .5f * s, 7 * s));
-        if (ImGui.BeginTable("FootballerFootShowcaseTable", columns, ImGuiTableFlags.SizingStretchSame))
-        {
-            for (var i = 0; i < cards.Count; i++)
-            {
-                ImGui.TableNextColumn();
-                DrawPresentationCard(cards[i]);
-            }
-            ImGui.EndTable();
-        }
-        ImGui.PopStyleVar();
-        if (MaterialTheme.Current.IsLcars) MaterialLcars.Footer(PluginInfo.DisplayName);
+        if (lcars) MaterialLcars.Footer(PluginInfo.DisplayName);
     }
 
     private void DrawPresentationHeader()
@@ -64,12 +61,12 @@ public sealed partial class MainWindow
         var width = ImGui.GetContentRegionAvail().X;
         var c = MaterialTheme.Current.Colors;
         var compact = FootballerPresentation.Compact;
-        var titleX = compact ? 98 : 108;
+        var titleX = compact ? 54 : 61;
         var icon = plugin.OriginalIcon;
-        var imageMin = start + new Vector2(compact ? 19 : 16, compact ? 0 : -4) * s;
-        var imageSize = (compact ? new Vector2(63, 72) : new Vector2(77, 89)) * s;
+        var imageMin = start + new Vector2(2, 2) * s;
+        var imageSize = (compact ? new Vector2(40, 44) : new Vector2(46, 51)) * s;
         MaterialCanvas.DrawImage(ImGui.GetWindowDrawList(), icon.Handle, icon.Size, imageMin, imageMin + imageSize);
-        ImGui.SetCursorScreenPos(start + new Vector2(titleX, compact ? -2 : -6) * s);
+        ImGui.SetCursorScreenPos(start + new Vector2(titleX, 0) * s);
         float titleWidth;
         using (UiText.Font(compact ? UiFontRole.CompactTitle : UiFontRole.Title))
         {
@@ -82,10 +79,12 @@ public sealed partial class MainWindow
             }
             finally { ImGui.SetWindowFontScale(callerScale); }
         }
-        ImGui.SetCursorScreenPos(start + new Vector2(titleX * s + titleWidth + 18 * s, (compact ? 18 : 27) * s));
+        var titleBottom = ImGui.GetItemRectMax().Y;
+        ImGui.SetCursorScreenPos(new Vector2(start.X + titleX * s + titleWidth + 10 * s, Math.Max(start.Y, titleBottom - ImGui.GetTextLineHeight())));
         MaterialText.TextColored(c.OnSurfaceVariant, "v" + typeof(Plugin).Assembly.GetName().Version);
-        ImGui.SetCursorScreenPos(start + new Vector2(titleX, compact ? 43 : 58) * s);
-        using (UiText.Font(compact ? UiFontRole.Body : UiFontRole.PluginName))
+        var titleRight = ImGui.GetItemRectMax().X;
+        ImGui.SetCursorScreenPos(new Vector2(start.X + titleX * s, titleBottom + 2 * s));
+        using (UiText.Font(UiFontRole.Body))
         {
             var callerScale = ImGuiP.GetCurrentWindow().FontWindowScale;
             ImGui.SetWindowFontScale(callerScale * FootballerPresentation.SubtitleScale);
@@ -93,60 +92,63 @@ public sealed partial class MainWindow
             finally { ImGui.SetWindowFontScale(callerScale); }
         }
 
-        var rightWidth = (compact ? 225 : 247) * s + 20 * s;
-        var wideHeader = width >= Math.Max(1280 * s, rightWidth + 560 * s);
-        var controlsY = start.Y + (wideHeader ? compact ? 8 : 16 : compact ? 78 : 104) * s;
-        ImGui.SetCursorScreenPos(new Vector2(wideHeader ? start.X + width - rightWidth : start.X, controlsY));
-        if (wideHeader) ImGui.SetCursorScreenPos(new Vector2(start.X + width - (compact ? 225 : 247) * s, controlsY));
-        var linkStart = ImGui.GetCursorScreenPos();
-        ImGui.GetWindowDrawList().AddLine(linkStart + new Vector2(compact ? -23 : -28, 6) * s, linkStart + new Vector2(compact ? -23 : -28, 42) * s, MaterialCanvas.Color(c.OutlineVariant));
-        using (UiText.Font(UiFontRole.Action))
+        var headerBottom = Math.Max(ImGui.GetItemRectMax().Y, imageMin.Y + imageSize.Y);
+        titleRight = Math.Max(titleRight, ImGui.GetItemRectMax().X);
+        using (UiText.Font(UiFontRole.Body))
         {
+            var gap = 8 * s;
+            var linksWidth = HeaderLinkWidth("Ko-fi") + HeaderLinkWidth("Discord") + gap;
+            var linksX = start.X + Math.Max(0, width - linksWidth);
+            var sameRow = linksX >= titleRight + gap;
+            ImGui.SetCursorScreenPos(new Vector2(linksX, sameRow ? start.Y + 6 * s : headerBottom + gap));
             if (DrawHeaderLink("Ko-fi", c.Primary, false)) plugin.OpenUrl(PluginInfo.SupportUrl);
-            ImGui.SameLine(0, (compact ? 18 : 34) * s);
+            ImGui.SameLine(0, gap);
             if (DrawHeaderLink("Discord", FootballerPresentation.Rgb(0x928DFF), true)) plugin.OpenUrl(PluginInfo.DiscordUrl);
+            headerBottom = Math.Max(headerBottom, ImGui.GetItemRectMax().Y);
         }
         ImGui.SetCursorScreenPos(start);
-        ImGui.Dummy(new Vector2(width, (wideHeader ? FootballerPresentation.HeaderHeight : compact ? 137 : 165) * s));
+        ImGui.Dummy(new Vector2(width, headerBottom - start.Y + 8 * s));
         ImGui.GetWindowDrawList().AddLine(new Vector2(start.X, ImGui.GetItemRectMax().Y), ImGui.GetItemRectMax(), MaterialCanvas.Color(c.OutlineVariant));
     }
+
+    private static float HeaderLinkWidth(string id)
+        => MaterialText.Measure(UiText.T(id)).X + 36 * MaterialTheme.Metrics.Scale;
 
     private static bool DrawHeaderLink(string id, Vector4 color, bool discord)
     {
         var s = MaterialTheme.Metrics.Scale;
         var label = UiText.T(id);
-        var width = MaterialText.Measure(label).X + 50 * s;
-        var height = MaterialText.RequiresShaping(label) ? Math.Max(46 * s, MaterialText.Measure(label).Y + 14 * s) : 46 * s;
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 0);
-        ImGui.PushStyleColor(ImGuiCol.Text, Vector4.Zero);
-        ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Vector4.Zero);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, Vector4.Zero);
+        var width = HeaderLinkWidth(id);
+        var height = Math.Max(28 * s, MaterialText.Measure(label).Y + 8 * s);
+        var colors = MaterialTheme.Current.Colors;
+        using var button = new MaterialStyleScope();
+        button.Style(ImGuiStyleVar.FrameBorderSize, s);
+        button.Style(ImGuiStyleVar.FrameRounding, 5 * s);
+        button.Color(ImGuiCol.Text, Vector4.Zero);
+        button.Color(ImGuiCol.Button, colors.SurfaceContainer);
         var clicked = ImGui.Button(id, new Vector2(width, height));
-        ImGui.PopStyleColor(4);
-        ImGui.PopStyleVar();
         var min = ImGui.GetItemRectMin();
         var max = ImGui.GetItemRectMax();
         if (ImGui.IsItemHovered()) color = MaterialColor.Layer(color, MaterialTheme.Current.Colors.OnSurface, .12f);
         color.W *= ImGui.GetStyle().Alpha;
-        var iconPosition = min + new Vector2(0, 7) * s;
-        if (discord) FootballerPresentation.Discord(iconPosition, 32 * s, color);
-        else MaterialIcons.Draw(MaterialIcon.Heart, iconPosition, 32 * s, color);
+        var iconPosition = min + new Vector2(8 * s, (height - 16 * s) * .5f);
+        if (discord) FootballerPresentation.Discord(iconPosition, 16 * s, color);
+        else MaterialIcons.Draw(MaterialIcon.Heart, iconPosition, 16 * s, color);
         var dl = ImGui.GetWindowDrawList();
         dl.PushClipRect(min, max, true);
-        try { MaterialText.AddText(dl,min + new Vector2(44 * s, (height - MaterialText.Measure(label).Y) * .5f), MaterialCanvas.Color(color), label); }
+        try { MaterialText.AddText(dl, min + new Vector2(28 * s, (height - MaterialText.Measure(label).Y) * .5f), MaterialCanvas.Color(colors.OnSurface), label); }
         finally { dl.PopClipRect(); }
         MaterialLcars.Feedback(clicked);
         return clicked;
     }
 
     // Keep each complete group together when the translated toolbar needs another row.
-    private void ToolbarNext(string label, bool toggle = false, MaterialIcon icon = MaterialIcon.None, float measuredPixels = 0)
+    private static void ToolbarNext(float width)
     {
-        var s = MaterialTheme.Metrics.Scale;
-        var desired = measuredPixels > 0 ? measuredPixels : MaterialText.Measure(UiText.T(label)).X + (toggle ? icon == MaterialIcon.None ? 86 : 118 : icon == MaterialIcon.None ? 32 : 64) * s;
-        var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
-        if (ImGui.GetItemRectMax().X + 10 * s + desired <= right) ImGui.SameLine(0, 10 * s);
+        var window = ImGuiP.GetCurrentWindow();
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var right = window.InnerRect.Max.X - window.WindowPadding.X - window.Scroll.X;
+        if (ImGui.GetItemRectMax().X + gap + width <= right) ImGui.SameLine(0, gap);
     }
 
     private void DrawPresentationStatus(Configuration cfg, IReadOnlyList<FootShowcaseCard> cards)
@@ -157,20 +159,25 @@ public sealed partial class MainWindow
         var start = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
         var state = UiText.T(refresh.IsActive ? "Party feet workflow: Refreshing" : "Party feet workflow: Ready");
-        var previews = cards.Count(card => !string.IsNullOrWhiteSpace(card.FootImagePath));
-        var hidden = cards.Count(card => card.FootStatusLabel == "Hidden");
+        var previews = cards.Count(card => !IsPrivacyHidden(card) && !string.IsNullOrWhiteSpace(card.FootImagePath));
+        var hidden = cards.Count(IsPrivacyHidden);
         var counts = UiText.F("{0} previews available · {1} hidden by privacy", previews, hidden);
-        var wrapped = MaterialText.Measure(state).X + MaterialText.Measure(counts).X + 80 * s > width;
-        var height = Math.Max(FootballerPresentation.StatusHeight * s, (wrapped ? 2 : 1) * ImGui.GetTextLineHeight() + (FootballerPresentation.Compact ? 22 : 24) * s);
+        var textWidth = Math.Max(1, width - 46 * s);
+        var stateSize = MaterialText.Measure(state, false, textWidth);
+        var countsSize = MaterialText.Measure(counts, false, textWidth);
+        var wrapped = stateSize.X + countsSize.X + 60 * s > width;
+        var textHeight = wrapped ? stateSize.Y + countsSize.Y + 4 * s : Math.Max(stateSize.Y, countsSize.Y);
+        var height = Math.Max(FootballerPresentation.StatusHeight * s, textHeight + 12 * s);
         FootballerPresentation.Surface(start, start + new Vector2(width, height), true);
-        var dot = start + new Vector2(24 * s, (wrapped ? 24 * s : height * .5f));
-        ImGui.GetWindowDrawList().AddCircleFilled(dot, 10 * s, MaterialCanvas.Color(refresh.IsActive ? FootballerPresentation.Pending : FootballerPresentation.Ready), 24);
-        ImGui.SetCursorScreenPos(dot + new Vector2(24 * s, -ImGui.GetTextLineHeight() * .5f));
-        MaterialText.TextColored(c.OnSurfaceVariant, state);
+        var textTop = start.Y + (height - textHeight) * .5f;
+        var dot = new Vector2(start.X + 18 * s, textTop + ImGui.GetTextLineHeight() * .5f);
+        ImGui.GetWindowDrawList().AddCircleFilled(dot, 5 * s, MaterialCanvas.Color(refresh.IsActive ? FootballerPresentation.Pending : FootballerPresentation.Ready), 24);
+        ImGui.SetCursorScreenPos(new Vector2(start.X + 32 * s, textTop));
+        DrawRowText(state, textWidth, c.OnSurface);
         ShowHoverTooltip(refresh.LastStatus);
-        ImGui.SetCursorScreenPos(new Vector2(wrapped ? start.X + 48 * s : start.X + width - MaterialText.Measure(counts).X - 18 * s,
-            wrapped ? dot.Y + ImGui.GetTextLineHeight() * .5f + 4 * s : dot.Y - ImGui.GetTextLineHeight() * .5f));
-        MaterialText.TextColored(c.OnSurfaceVariant, counts);
+        ImGui.SetCursorScreenPos(new Vector2(wrapped ? start.X + 32 * s : start.X + width - countsSize.X - 14 * s,
+            wrapped ? textTop + stateSize.Y + 4 * s : textTop));
+        DrawRowText(counts, wrapped ? textWidth : countsSize.X + 1, c.OnSurfaceVariant);
         ImGui.SetCursorScreenPos(start);
         ImGui.Dummy(new Vector2(width, height));
         if (refresh.IsActive) UiGui.TextWrapped(refresh.LastStatus);
@@ -183,70 +190,131 @@ public sealed partial class MainWindow
     {
         var s = MaterialTheme.Metrics.Scale;
         var c = MaterialTheme.Current.Colors;
-        var cardWidth = ImGui.GetContentRegionAvail().X;
-        var cardHeight = FootballerPresentation.CardHeight * s;
-        // Longer resource strings grow the content; the child scrolls rather than truncating it.
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(18) * s);
-        ImGui.PushStyleVar(ImGuiStyleVar.ChildBorderSize, 0);
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
-        var origin = ImGui.GetCursorScreenPos();
-        FootballerPresentation.Surface(origin, origin + new Vector2(cardWidth, cardHeight));
-        if (ImGui.BeginChild($"FootCard##{card.Member.CharacterKey}", new Vector2(0, cardHeight), false, ImGuiWindowFlags.AlwaysUseWindowPadding))
+        var compact = FootballerPresentation.Compact;
+        var privacyHidden = IsPrivacyHidden(card);
+        var name = GetUiDisplayName(card.Member);
+        var job = UiText.F("Lv {0}  {1}", card.Member.Level, card.Member.JobAbbreviation);
+        var status = UiText.T(privacyHidden ? "Hidden by privacy" : card.FootStatusLabel);
+        var hint = privacyHidden ? "Feet are hidden when Lodestone does not expose a face." : CardGuidance(card);
+        var guidance = privacyHidden || card.FootStatusLabel is "Preview captured" or "Inspect-ready" or "Pending capture" ? UiText.T(hint) : "";
+        var hasPreview = !privacyHidden && !string.IsNullOrEmpty(card.FootImagePath) && File.Exists(card.FootImagePath);
+        var width = ImGui.GetContentRegionAvail().X;
+        var padding = new Vector2(12, compact ? 8 : 10) * s;
+        var contentWidth = Math.Max(1, width - padding.X * 2);
+        var stacked = contentWidth < 630 * s;
+        var gap = 12 * s;
+        var iconSize = (compact ? 28 : 32) * s;
+        var nameX = iconSize + gap;
+        var identityWidth = stacked ? contentWidth : Math.Max(168 * s, contentWidth * .18f);
+        var nameWidth = Math.Max(1, identityWidth - nameX - gap);
+        var faceSize = Math.Min((compact ? 54 : 70) * s, contentWidth * .15f);
+        var faceX = stacked ? 0 : identityWidth;
+        var statusX = stacked
+            ? privacyHidden ? 0 : faceSize + gap
+            : Math.Max(contentWidth * .28f, faceX + faceSize + 2 * gap);
+        var previewWidth = privacyHidden ? 0 : Math.Min((compact ? 238 : 310) * s, contentWidth * (stacked ? .32f : .24f));
+        var previewX = contentWidth - previewWidth;
+        var statusWidth = Math.Max(1, previewX - statusX - gap);
+        var statusIcon = (privacyHidden ? 20 : 12) * s;
+        var statusTextX = statusX + statusIcon + 7 * s;
+        var statusTextWidth = Math.Max(1, statusWidth - statusIcon - 7 * s);
+        var statusHeight = Math.Max(statusIcon, MaterialText.Measure(status, false, statusTextWidth).Y);
+        var guidanceHeight = guidance.Length == 0 ? 0 : MaterialText.Measure(guidance, false, statusWidth).Y + 3 * s;
+        var previewLabel = UiText.T(hasPreview ? "Feet preview" : "No image yet.");
+        var previewLabelHeight = privacyHidden ? 0 : MaterialText.Measure(previewLabel, false, previewWidth).Y;
+        var previewHeight = hasPreview ? (compact ? 62 : 82) * s : 0;
+        var previousScale = ImGuiP.GetCurrentWindow().FontWindowScale;
+        float nameHeight;
+        using (UiText.Font(UiFontRole.PluginName))
         {
-            var lcars = MaterialTheme.Current.IsLcars;
-            if (lcars) MaterialLcars.PanelHeading(GetUiDisplayName(card.Member), 1);
+            ImGui.SetWindowFontScale(previousScale * FootballerPresentation.CardNameScale);
+            try { nameHeight = MaterialText.Measure(name, false, nameWidth).Y; }
+            finally { ImGui.SetWindowFontScale(previousScale); }
+        }
+        var identityHeight = Math.Max(iconSize, nameHeight + MaterialText.Measure(job, false, nameWidth).Y + 2 * s);
+        var detailHeight = Math.Max(statusHeight + guidanceHeight, privacyHidden ? 0 : Math.Max(faceSize, previewLabelHeight + previewHeight + (hasPreview ? 3 * s : 0)));
+        var rowHeight = (stacked ? identityHeight + gap + detailHeight : Math.Max(identityHeight, detailHeight)) + padding.Y * 2;
+        var origin = ImGui.GetCursorScreenPos();
+        FootballerPresentation.Surface(origin, origin + new Vector2(width, rowHeight));
+        using var row = new MaterialStyleScope();
+        row.Style(ImGuiStyleVar.WindowPadding, padding);
+        row.Style(ImGuiStyleVar.ChildBorderSize, 0);
+        row.Color(ImGuiCol.ChildBg, Vector4.Zero);
+        if (ImGui.BeginChild($"FootCard##{card.Member.CharacterKey}", new Vector2(0, rowHeight), false,
+            ImGuiWindowFlags.AlwaysUseWindowPadding | ImGuiWindowFlags.NoScrollbar))
+        {
             var start = ImGui.GetCursorScreenPos();
-            var width = ImGui.GetContentRegionAvail().X;
-            var compact = FootballerPresentation.Compact;
-            var nameX = compact ? 68 : 74;
-            var iconSize = compact ? 42 : 48;
-            var icon = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(62100u + card.Member.JobId)).GetWrapOrEmpty();
-            if (icon.Handle != nint.Zero) ImGui.Image(icon.Handle, new Vector2(iconSize) * s);
-            else ImGui.Dummy(new Vector2(iconSize) * s);
-            ImGui.SetCursorScreenPos(start + new Vector2(nameX, compact ? -8 : -6) * s);
-            if (!lcars)
+            var contentHeight = rowHeight - 2 * padding.Y;
+            var identityY = stacked ? 0 : (contentHeight - identityHeight) * .5f;
+            var detailY = stacked ? identityHeight + gap : 0;
+            var detailArea = contentHeight - detailY;
+            var list = ImGui.GetWindowDrawList();
+            if (!privacyHidden)
+            {
+                var icon = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(62100u + card.Member.JobId)).GetWrapOrEmpty();
+                if (icon.Handle != nint.Zero)
+                {
+                    var iconPosition = start + new Vector2(0, identityY + (identityHeight - iconSize) * .5f);
+                    list.AddImage(icon.Handle, iconPosition, iconPosition + new Vector2(iconSize));
+                }
+            }
+            ImGui.SetCursorScreenPos(start + new Vector2(privacyHidden ? 0 : nameX, identityY));
             using (UiText.Font(UiFontRole.PluginName))
             {
-                var callerScale = ImGuiP.GetCurrentWindow().FontWindowScale;
-                ImGui.SetWindowFontScale(callerScale * FootballerPresentation.CardNameScale);
-                try { MaterialText.Text(GetUiDisplayName(card.Member)); }
-                finally { ImGui.SetWindowFontScale(callerScale); }
+                ImGui.SetWindowFontScale(previousScale * FootballerPresentation.CardNameScale);
+                try { DrawRowText(name, nameWidth, c.OnSurface); }
+                finally { ImGui.SetWindowFontScale(previousScale); }
             }
             ShowHoverTooltip($"{GetSafeWorldLabel(card.Member)} | {card.Member.JobAbbreviation} {card.Member.Level}\n{GetUiVariantLabel(card)}", false);
-            ImGui.SetCursorScreenPos(start + new Vector2(nameX, lcars ? 8 : compact ? 20 : 29) * s);
-            UiGui.TextColored(c.OnSurfaceVariant, UiText.F("Lv {0}  {1}", card.Member.Level, card.Member.JobAbbreviation));
-            var headerBottom = Math.Max(start.Y + (compact ? 44 : 54) * s, ImGui.GetItemRectMax().Y);
-            var faceTop = new Vector2(start.X, headerBottom + (compact ? 8 : 18) * s);
-            var faceSize = Math.Min(FootballerPresentation.FaceSize * s, width * .5f);
-            var faceBox = new Vector2(faceSize);
-            DrawImageBox(card.FaceImagePath, faceTop, faceBox, false, null);
-            ImGui.SetCursorScreenPos(faceTop + new Vector2(faceSize + 16 * s, 0));
-            var privacyHidden = card.FootStatusLabel == "Hidden";
-            var label = privacyHidden ? "Face unavailable — feet hidden" : card.FootStatusLabel;
-            var statusColor = GetCardStatusColor(card.FootStatusLabel);
-            var noteWidth = Math.Max(1, width - faceSize - 16 * s);
-            var text = UiText.T(label);
-            var lines = MaterialText.Measure(text, false, noteWidth - 18 * s).Y;
-            var noteTop = faceTop.Y + Math.Max(0, (faceSize - lines) * .5f);
-            if (!privacyHidden) ImGui.GetWindowDrawList().AddCircleFilled(new Vector2(faceTop.X + faceSize + 18 * s, noteTop + ImGui.GetTextLineHeight() * .5f), 8 * s, MaterialCanvas.Color(statusColor), 20);
-            ImGui.SetCursorScreenPos(new Vector2(faceTop.X + faceSize + (privacyHidden ? 16 : 34) * s, noteTop));
-            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + Math.Max(1, noteWidth - (privacyHidden ? 0 : 18 * s)));
-            MaterialText.TextColored(c.OnSurfaceVariant, text);
-            ImGui.PopTextWrapPos();
-            ShowHoverTooltip(CardGuidance(card));
-            var dividerY = Math.Max(faceTop.Y + faceSize, ImGui.GetItemRectMax().Y) + (FootballerPresentation.Compact ? 10 : 18) * s;
-            ImGui.GetWindowDrawList().AddLine(new Vector2(start.X, dividerY), new Vector2(start.X + width, dividerY), MaterialCanvas.Color(c.OutlineVariant));
-            ImGui.SetCursorScreenPos(new Vector2(start.X, dividerY + (FootballerPresentation.Compact ? 8 : 14) * s));
-            UiGui.TextUnformatted("Feet preview");
-            var feetTop = new Vector2(start.X, ImGui.GetItemRectMax().Y + 12 * s);
-            var feetSize = new Vector2(width, Math.Max(100 * s, origin.Y + cardHeight - 28 * s - feetTop.Y));
-            DrawImageBox(card.FootImagePath, feetTop, feetSize, true, privacyHidden ? "Hidden by privacy" : card.FootStatusLabel);
-            ShowHoverTooltip(CardGuidance(card));
+            ImGui.SetCursorScreenPos(start + new Vector2(privacyHidden ? 0 : nameX, identityY + nameHeight + 2 * s));
+            DrawRowText(job, nameWidth, c.OnSurfaceVariant);
+
+            if (!privacyHidden)
+                DrawImageBox(card.FaceImagePath, start + new Vector2(faceX, detailY + (detailArea - faceSize) * .5f), new Vector2(faceSize), feet: false);
+
+            var statusY = detailY + (detailArea - statusHeight - guidanceHeight) * .5f;
+            var statusColor = privacyHidden ? c.OnSurfaceVariant : GetCardStatusColor(card.FootStatusLabel);
+            var symbol = start + new Vector2(statusX, statusY + (statusHeight - statusIcon) * .5f);
+            if (privacyHidden)
+            {
+                var ink = MaterialCanvas.Color(statusColor);
+                list.AddCircle(symbol + new Vector2(10, 7) * s, 5 * s, ink, 16, 2 * s);
+                list.AddRectFilled(symbol + new Vector2(3, 8) * s, symbol + new Vector2(17, 19) * s, ink, 2 * s);
+            }
+            else list.AddCircleFilled(symbol + new Vector2(statusIcon * .5f), 4 * s, MaterialCanvas.Color(statusColor), 16);
+            if (!stacked)
+                list.AddLine(start + new Vector2(statusX - gap, 0), start + new Vector2(statusX - gap, contentHeight), MaterialCanvas.Color(c.OutlineVariant));
+            ImGui.SetCursorScreenPos(start + new Vector2(statusTextX, statusY));
+            DrawRowText(status, statusTextWidth, statusColor);
+            ShowHoverTooltip(hint);
+            if (guidanceHeight > 0)
+            {
+                ImGui.SetCursorScreenPos(start + new Vector2(statusX, statusY + statusHeight + 3 * s));
+                DrawRowText(guidance, statusWidth, c.OnSurfaceVariant);
+            }
+
+            if (!privacyHidden)
+            {
+                var previewY = detailY + (detailArea - previewHeight - previewLabelHeight - (hasPreview ? 3 * s : 0)) * .5f;
+                var labelInset = hasPreview ? 0 : Math.Max(0, previewWidth - MaterialText.Measure(previewLabel).X);
+                ImGui.SetCursorScreenPos(start + new Vector2(previewX + labelInset, previewY));
+                DrawRowText(previewLabel, previewWidth - labelInset, c.OnSurfaceVariant);
+                if (hasPreview)
+                    DrawImageBox(card.FootImagePath, start + new Vector2(previewX, previewY + previewLabelHeight + 3 * s), new Vector2(previewWidth, previewHeight), feet: true);
+                ShowHoverTooltip(CardGuidance(card));
+            }
         }
         ImGui.EndChild();
-        ImGui.PopStyleColor();
-        ImGui.PopStyleVar(2);
     }
+
+    private static void DrawRowText(string text, float width, Vector4 color)
+    {
+        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + Math.Max(1, width));
+        try { MaterialText.TextColored(color, text); }
+        finally { ImGui.PopTextWrapPos(); }
+    }
+
+    private static bool IsPrivacyHidden(FootShowcaseCard card) => card.FeetGateLabel == "Hidden" || card.FootStatusLabel == "Hidden";
 
     private string GetUiDisplayName(PartyShowcaseMember member)
         => member.IsLocalPlayer ? UiText.F("{0} (You)", plugin.FormatCharacterName(member.Name)) : plugin.FormatCharacterName(member.Name);
@@ -263,7 +331,7 @@ public sealed partial class MainWindow
         _ => card.FootStatusNote,
     };
 
-    private static void DrawImageBox(string? path, Vector2 min, Vector2 size, bool feet, string? placeholder)
+    private static void DrawImageBox(string? path, Vector2 min, Vector2 size, bool feet)
     {
         var c = MaterialTheme.Current.Colors;
         var s = MaterialTheme.Metrics.Scale;
@@ -284,16 +352,8 @@ public sealed partial class MainWindow
         }
         else if (feet)
         {
-            var center = min + size * .5f - new Vector2(0, 20 * s);
-            if (placeholder == "Hidden by privacy")
-            {
-                dl.AddRectFilled(center - new Vector2(26, 2) * s, center + new Vector2(26, 40) * s, MaterialCanvas.Color(c.OnSurfaceVariant), 4 * s);
-                dl.AddCircle(center - new Vector2(0, 2) * s, 18 * s, MaterialCanvas.Color(c.OnSurfaceVariant), 24, 7 * s);
-                dl.AddCircleFilled(center + new Vector2(0, 16) * s, 5 * s, MaterialCanvas.Color(c.SurfaceContainerLowest), 16);
-            }
-            else FootballerPresentation.Footprint(center - new Vector2(26, 28) * s, 60 * s, MaterialColor.Alpha(c.OnSurfaceVariant, .5f));
-            var text = UiText.T(placeholder ?? "No image yet.");
-            MaterialText.AddText(dl,min + new Vector2((size.X - MaterialText.Measure(text).X) * .5f, size.Y * .5f + 40 * s), MaterialCanvas.Color(c.OnSurfaceVariant), text);
+            var iconSize = Math.Min(36 * s, size.Y * .6f);
+            FootballerPresentation.Footprint(min + (size - new Vector2(iconSize)) * .5f, iconSize, MaterialColor.Alpha(c.OnSurfaceVariant, .5f));
         }
         else
         {

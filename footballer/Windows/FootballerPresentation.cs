@@ -11,17 +11,12 @@ internal static class FootballerPresentation
     // Footballer-main-v3: native chrome retained; measured content at 100%.
     internal const uint ReferenceAccent = 0xE96D9E;
     internal static bool Compact => MaterialTheme.Current.Density == MaterialDensity.Compact;
-    internal static float HeaderHeight => Compact ? 77 : 96;
-    internal static float ToolbarHeight => Compact ? 48 : 66;
-    internal static float StatusHeight => Compact ? 42 : 52;
-    internal static float CardHeight => Compact ? 404 : 592;
-    internal static float CardWidth => Compact ? 330 : 357;
-    internal static float CardGap => Compact ? 12 : 14;
-    internal static float RegionGap => Compact ? 10 : 14;
-    internal static float FaceSize => Compact ? 104 : 158;
-    internal static float TitleScale => Compact ? 1.08f : 1.11f;
-    internal static float SubtitleScale => Compact ? 1.33f : 1.15f;
-    internal static float CardNameScale => Compact ? 1 : 1.17f;
+    internal static float ToolbarHeight => Compact ? 34 : 38;
+    internal static float StatusHeight => Compact ? 32 : 35;
+    internal static float RegionGap => Compact ? 8 : 10;
+    internal static float TitleScale => Compact ? .72f : .70f;
+    internal static float SubtitleScale => Compact ? .82f : .88f;
+    internal static float CardNameScale => Compact ? .8f : .94f;
     internal static readonly float[] FontSizes = [16, 16, 38, 20, 22, 18, 32];
     internal static float AtlasHeight(UiFontRole role) => FontSizes[(int)role] * 4 / 3;
     internal static Vector4 Rgb(uint rgb) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1);

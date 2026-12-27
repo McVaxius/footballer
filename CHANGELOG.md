@@ -1,3 +1,7 @@
+2026-12-26 - 2.0.0.27 - Party member rows
+
+- **Updated Main.** Party members appear as scrollable rows in Regular and Compact, with each member's details kept together. Privacy-hidden members show a lock row.
+
 ## 2026-12-04 - DTR commands (2.0.0.25)
 
 - **Added DTR commands.** Use `/footballer dtron` or `/footballer dtroff` to show or hide this plugin's server info bar entry.

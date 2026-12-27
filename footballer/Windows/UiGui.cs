@@ -46,28 +46,29 @@ internal static class UiGui
         var compact = FootballerPresentation.Compact;
         var minimum = id switch
         {
-            "Refresh party" or "Refreshing..." => compact ? 164 : 174,
-            "Settings" => compact ? 135 : 142,
-            "Krangle Names" or "Un-Krangle" => compact ? 176 : 185,
-            "Refresh Lodestone" => 201,
+            "Refresh party" or "Refreshing..." => compact ? 128 : 144,
+            "Settings" => compact ? 92 : 104,
+            "Krangle Names" or "Un-Krangle" => compact ? 132 : 148,
+            "Refresh Lodestone" => compact ? 148 : 162,
             _ => 0,
         };
         return Math.Max(minimum * MaterialTheme.Metrics.Scale, MathF.Ceiling(ScaledTextSize(UiText.T(text), ToolbarTextScale).X)
-            + (icon == MaterialIcon.None ? 32 : compact ? 70 : 78) * MaterialTheme.Metrics.Scale);
+            + (icon == MaterialIcon.None ? 22 : 46) * MaterialTheme.Metrics.Scale);
     }
 
     private static float ToggleTextScale(string original, bool footprint)
         => original == "Enabled" ? FootballerPresentation.Compact ? 1 : 1.08f : footprint ? FootballerPresentation.Compact ? .81f : .875f : ToolbarTextScale;
 
     private static float ToggleIconWidth(MaterialIcon icon, bool footprint, bool footwear)
-        => icon == MaterialIcon.Power ? FootballerPresentation.Compact ? 50 : 58 : footwear ? 52 : footprint || icon != MaterialIcon.None ? FootballerPresentation.Compact ? 36 : 40 : 0;
+        => footprint || footwear || icon != MaterialIcon.None ? 25 : 0;
 
     internal static float ToggleWidth(string original, MaterialIcon icon = MaterialIcon.None, bool footprint = false, bool footwear = false)
     {
         var s = MaterialTheme.Metrics.Scale;
-        var minimum = original == "Enabled" ? FootballerPresentation.Compact ? 201 : 217 : footprint ? FootballerPresentation.Compact ? 211 : 225 : footwear ? 268 : 0;
-        return Math.Max(minimum * s, MathF.Ceiling(ScaledTextSize(UiText.T(original), ToggleTextScale(original, footprint)).X)
-            + ((footwear ? 90 : footprint ? 80 : 86) + ToggleIconWidth(icon, footprint, footwear)) * s);
+        var minimum = original == "Enabled" ? 117 : footprint ? 150 : footwear ? 181 : 0;
+        var textWidth = Math.Max(ScaledTextSize(UiText.T(original), ToggleTextScale(original, footprint)).X,
+            ScaledTextSize(original, ToggleTextScale(original, footprint)).X);
+        return Math.Max(minimum * s, MathF.Ceiling(textWidth) + (60 + ToggleIconWidth(icon, footprint, footwear)) * s);
     }
 
     // Native controls retain the original ID, hit testing, focus and keyboard behavior.
@@ -85,21 +86,22 @@ internal static class UiGui
         {
             using var controls = MaterialControls.Push(MaterialControlContext.Toolbar);
             using var lineHeight = MaterialText.PushLineHeight(label);
-            var contentHeight = Math.Max(MaterialText.Measure(label).Y, icon == MaterialIcon.None ? 0 : (compact ? 32 : 36) * s);
+            var contentHeight = Math.Max(MaterialText.Measure(label).Y, icon == MaterialIcon.None ? 0 : 18 * s);
             height = Math.Max(height, Math.Max(MaterialControls.Metrics.Height, contentHeight + (compact ? 4 : 8) * s) / s);
             ImGui.BeginDisabled(disabled);
             try
             {
             var material = MaterialTheme.Current.IsGlassmorphism || MaterialTheme.Current.IsSpatial || MaterialTheme.Current.IsCyberpunk;
             var radius = ImGui.GetStyle().FrameRounding;
+            var emphasized = id is "Refresh party" or "Refreshing...";
             using var shape = material ? MaterialSkin.NativeButtonStyle() : default;
             if (material) shape.Style(ImGuiStyleVar.FrameRounding, radius);
             bool clicked;
             using (var appearance = new MaterialStyleScope())
             {
                 appearance.Style(ImGuiStyleVar.FrameBorderSize, s);
-                appearance.Color(ImGuiCol.Button, MaterialTheme.Current.IsLcars ? MaterialLcars.Background : c.SurfaceContainerHigh);
-                appearance.Color(ImGuiCol.Border, MaterialTheme.Current.IsLcars ? MaterialLcars.Periwinkle : c.OutlineVariant);
+                appearance.Color(ImGuiCol.Button, MaterialTheme.Current.IsLcars ? MaterialLcars.Background : emphasized ? c.PrimaryContainer : c.SurfaceContainerHigh);
+                appearance.Color(ImGuiCol.Border, MaterialTheme.Current.IsLcars ? MaterialLcars.Periwinkle : emphasized ? c.Primary : c.OutlineVariant);
                 appearance.Color(ImGuiCol.Text, Vector4.Zero);
                 using (var face = material ? MaterialSkin.TransparentButtonFace() : default)
                     clicked = ImGui.Button(id, new Vector2(width, height * s));
@@ -107,15 +109,15 @@ internal static class UiGui
             }
             var min = ImGui.GetItemRectMin();
             var max = ImGui.GetItemRectMax();
-            var foreground = c.OnSurface;
+            var foreground = emphasized && !MaterialTheme.Current.IsLcars ? c.OnPrimaryContainer : c.OnSurface;
             if (!material) foreground.W *= ImGui.GetStyle().Alpha;
             var dl = ImGui.GetWindowDrawList();
             dl.PushClipRect(min, max, true);
             try
             {
-            var iconSize = compact ? 32 : 36;
-            if (icon != MaterialIcon.None) MaterialIcons.Draw(icon, min + new Vector2((compact ? 14 : 16) * s, (height - iconSize) * .5f * s), iconSize * s, foreground);
-            MaterialText.AddText(dl,min + new Vector2((icon == MaterialIcon.None ? 16 : compact ? 54 : 62) * s, (height * s - MaterialText.Measure(label).Y) * .5f), MaterialCanvas.Color(foreground), label);
+            const float iconSize = 18;
+            if (icon != MaterialIcon.None) MaterialIcons.Draw(icon, min + new Vector2(10 * s, (height - iconSize) * .5f * s), iconSize * s, foreground);
+            MaterialText.AddText(dl,min + new Vector2((icon == MaterialIcon.None ? 11 : 33) * s, (height * s - MaterialText.Measure(label).Y) * .5f), MaterialCanvas.Color(foreground), label);
             }
             finally { dl.PopClipRect(); }
             MaterialLcars.Feedback(clicked);
@@ -131,7 +133,6 @@ internal static class UiGui
         var s = MaterialTheme.Metrics.Scale;
         var c = MaterialTheme.Current.Colors;
         var label = UiText.T(original);
-        var compact = FootballerPresentation.Compact;
         var iconWidth = ToggleIconWidth(icon, footprint, footwear) * s;
         var width = ToggleWidth(original, icon, footprint, footwear);
         var callerScale = ImGuiP.GetCurrentWindow().FontWindowScale;
@@ -139,7 +140,7 @@ internal static class UiGui
         ImGui.BeginGroup();
         try
         {
-            if (MaterialText.RequiresShaping(label)) height = Math.Max(height, MaterialText.Measure(label).Y / s + 16);
+            height = Math.Max(height, Math.Max(MaterialText.Measure(label).Y, ImGui.GetTextLineHeight()) / s + 8);
             var nativeWidth = MaterialText.Measure(original).X;
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(0, (height * s - ImGui.GetTextLineHeight()) * .5f));
             ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, new Vector2(Math.Max(0, width - ImGui.GetFrameHeight() - nativeWidth), 0));
@@ -172,18 +173,18 @@ internal static class UiGui
                 dl.AddRectFilled(min, max, MaterialCanvas.Color(fill), 4 * s);
                 dl.AddRect(min, max, MaterialCanvas.Color(MaterialTheme.Current.IsLcars ? MaterialLcars.Periwinkle : ImGui.IsItemFocused() || emphasized ? c.Primary : c.OutlineVariant), 4 * s);
             }
-            var track = min + new Vector2(width - 58 * s, (height - 26) * .5f * s);
-            dl.AddRectFilled(track, track + new Vector2(44, 26) * s, MaterialCanvas.Color(value ? MaterialTheme.Current.IsLcars ? MaterialLcars.ControlBlue : c.Primary : c.Outline), 13 * s);
-            dl.AddCircleFilled(track + new Vector2(value ? 31 : 13, 13) * s, 10 * s, MaterialCanvas.Color(c.OnSurface), 24);
+            var track = max - new Vector2(44 * s, (height + 18) * .5f * s);
+            dl.AddRectFilled(track, track + new Vector2(34, 18) * s, MaterialCanvas.Color(value ? MaterialTheme.Current.IsLcars ? MaterialLcars.ControlBlue : c.Primary : c.Outline), 9 * s);
+            dl.AddCircleFilled(track + new Vector2(value ? 25 : 9, 9) * s, 6 * s, MaterialCanvas.Color(value ? c.OnPrimary : c.OnSurface), 24);
             dl.PushClipRect(min, max, true);
             try
             {
-            var iconSize = icon == MaterialIcon.Power ? compact ? 38 : 42 : footwear ? 34 : compact ? 28 : 30;
-            var iconPosition = min + new Vector2((icon == MaterialIcon.Power && !compact ? 11 : 14) * s, (height - iconSize) * .5f * s);
+            const float iconSize = 18;
+            var iconPosition = min + new Vector2(9 * s, (height - iconSize) * .5f * s);
             if (icon != MaterialIcon.None) MaterialIcons.Draw(icon, iconPosition, iconSize * s, icon == MaterialIcon.Power ? value ? c.Primary : c.OnSurfaceVariant : c.OnSurface);
             if (footprint) FootballerPresentation.Footprint(iconPosition, iconSize * s, c.OnSurface);
             if (footwear) FootballerPresentation.Shoe(iconPosition, iconSize * s, c.OnSurface);
-            MaterialText.AddText(dl,min + new Vector2(14 * s + iconWidth, (height * s - MaterialText.Measure(label).Y) * .5f), MaterialCanvas.Color(c.OnSurface), label);
+            MaterialText.AddText(dl,min + new Vector2(9 * s + iconWidth, (height * s - MaterialText.Measure(label).Y) * .5f), MaterialCanvas.Color(c.OnSurface), label);
             }
             finally { dl.PopClipRect(); }
             MaterialLcars.Feedback(changed, MaterialUiSoundCue.Toggle);
