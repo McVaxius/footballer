@@ -16,13 +16,11 @@ if ($images.Count -lt 1 -or $images.Count -gt 5) { throw 'Expected one to five v
 $baseUrl = "https://github.com/$Repository/releases/download/$Tag"
 $imageUrls = @($images | ForEach-Object { "$baseUrl/$($_.Name)" })
 $repositoryRoot = Split-Path $PSScriptRoot -Parent
-foreach ($sourcePath in @('repo.json', 'footballer/footballer.json')) {
-    $source = Get-Content -LiteralPath (Join-Path $repositoryRoot $sourcePath) -Raw | ConvertFrom-Json
-    if ($source -is [array]) { $source = $source[0] }
-    if ($source.AssemblyVersion -ne $manifest.AssemblyVersion -or
-        (ConvertTo-Json -InputObject @($source.ImageUrls) -Compress) -ne (ConvertTo-Json -InputObject $imageUrls -Compress)) {
-        throw "$sourcePath must contain this release's version and ImageUrls. Update the existing manifests before releasing."
-    }
+$sourcePath = 'footballer/footballer.json'
+$source = Get-Content -LiteralPath (Join-Path $repositoryRoot $sourcePath) -Raw | ConvertFrom-Json
+if ($source.AssemblyVersion -ne $manifest.AssemblyVersion -or
+    (ConvertTo-Json -InputObject @($source.ImageUrls) -Compress) -ne (ConvertTo-Json -InputObject $imageUrls -Compress)) {
+    throw "$sourcePath must contain this release's version and ImageUrls. Update the plugin manifest before releasing."
 }
 $manifest | Add-Member NoteProperty ImageUrls $imageUrls -Force
 foreach ($key in @('DownloadLinkInstall', 'DownloadLinkUpdate')) {
